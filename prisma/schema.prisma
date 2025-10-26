@@ -1,0 +1,132 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  username      String    @unique
+  password      String
+  firstName     String?
+  lastName      String?
+  isActive      Boolean   @default(true)
+  isEmailVerified Boolean @default(false)
+  
+  // Single device login mode
+  singleDevice  Boolean   @default(false)
+  
+  // Login sessions
+  sessions      UserSession[]
+  
+  // Refresh tokens
+  refreshTokens RefreshToken[]
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@map("users")
+}
+
+model UserSession {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Device information
+  deviceId      String    // Unique device identifier
+  deviceName    String?   // Device name (e.g., "iPhone 13", "Chrome Browser")
+  deviceType    String?   // mobile, desktop, tablet
+  browserName   String?
+  browserVersion String?
+  osName        String?
+  osVersion     String?
+  ipAddress     String?
+  userAgent     String?
+  
+  // Session data
+  accessToken   String    @unique
+  refreshToken  String    @unique
+  isActive      Boolean   @default(true)
+  lastActivity  DateTime  @default(now())
+  
+  // Location data
+  country       String?
+  city          String?
+  
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@map("user_sessions")
+  @@index([userId])
+  @@index([deviceId])
+  @@index([accessToken])
+  @@index([refreshToken])
+}
+
+model RefreshToken {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  token         String    @unique
+  deviceId      String
+  isActive      Boolean   @default(true)
+  
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@map("refresh_tokens")
+  @@index([userId])
+  @@index([deviceId])
+  @@index([token])
+}
+
+model LoginAttempt {
+  id            String    @id @default(uuid())
+  email         String
+  ipAddress     String
+  userAgent     String?
+  success       Boolean
+  failureReason String?
+  
+  createdAt     DateTime  @default(now())
+  
+  @@map("login_attempts")
+  @@index([email])
+  @@index([ipAddress])
+  @@index([createdAt])
+}
+
+model DeviceInfo {
+  id            String    @id @default(uuid())
+  deviceId      String    @unique
+  deviceName    String?
+  deviceType    String?
+  fingerprint   String?   // Browser/device fingerprint
+  
+  // First seen information
+  firstSeenAt   DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  
+  // Trust level
+  isTrusted     Boolean   @default(false)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@map("device_info")
+  @@index([deviceId])
+}
